@@ -64,6 +64,7 @@ val Strings: Map<String, Array<String>> = mapOf(
     "h_verify" to arrayOf("Verify failed", "검증 실패"),
     "h_time" to arrayOf("Timed out", "시간 초과"),
     "h_boot" to arrayOf("App started", "앱 시작"),
+    "h_nodate" to arrayOf("Earlier", "이전 기록"),
 
     // 액션 바
     "btn_write" to arrayOf("Write", "쓰기"),

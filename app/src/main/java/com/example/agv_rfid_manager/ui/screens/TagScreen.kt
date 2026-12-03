@@ -664,9 +664,19 @@ fun HistorySheet(history: List<String>, onLoad: (String) -> Unit) {
         return
     }
     LazyColumn(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.solid.copy(alpha = 0.7f)).padding(horizontal = 14.dp)) {
-        items(items) { item ->
-            HistoryRow(item, onLoad)
-            HorizontalDivider(thickness = 0.5.dp, color = c.line)
+        items.forEachIndexed { i, h ->
+            // 날짜가 바뀌는 곳마다 날짜 머리줄 (날짜 없는 예전 기록은 '이전 기록'으로 묶음)
+            if (i == 0 || h.date != items[i - 1].date) item {
+                Text(
+                    h.date.ifEmpty { t("h_nodate") },
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink3,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+                )
+            }
+            item {
+                HistoryRow(h, onLoad)
+                HorizontalDivider(thickness = 0.5.dp, color = c.line)
+            }
         }
     }
 }

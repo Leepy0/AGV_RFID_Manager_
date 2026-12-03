@@ -35,18 +35,20 @@ val AGV_ERRORS = listOf(
     AgvError("E290", "위치 오류 (AGV별 전용 설정)", "Position Error (Custom)", "1. 각 호기별 특수 목적 오류 송출\n2. 자재 감지 센서, 목적지 정보, Time Out 등 확인", "1. Custom error output per unit\n2. Check material sensor, destination info, timeouts, etc.")
 )
 
-// ---------- 작업 이력 파싱 (저장 형식은 기존과 동일하게 유지) ----------
+// ---------- 작업 이력 파싱 (저장 형식은 기존과 동일하게 유지, 지금은 시각 앞에 날짜도 저장) ----------
 enum class HistKind { READ, WRITE, VERIFY_ERR, TIMEOUT, SYSTEM, OTHER }
 
-data class HistItem(val time: String, val kind: HistKind, val body: String, val code: String?)
+data class HistItem(val time: String, val kind: HistKind, val body: String, val code: String?, val date: String = "")
 
 private val HIST_RE = Regex("""^\[([^\]]*)\]\s*\[([^\]]*)\]\s*(.*)$""")
 val CODE_RE = Regex("[0-9A-F][A-Z][0-9]{2}")
 
-// 예) "[14:31:02] [WRITE+VERIFY OK] : 0T05 → 0T21", "[14:30:11] [READ] Data : 0T08", "[14:28:40] [시간 초과] 0T22"
+// 예) "[2026-12-04 14:31:02] [WRITE+VERIFY OK] : 0T05 → 0T21", "[14:30:11] [READ] Data : 0T08", "[14:28:40] [시간 초과] 0T22"
 fun parseHistory(raw: String): HistItem {
     val m = HIST_RE.find(raw) ?: return HistItem("", HistKind.OTHER, raw, null)
-    val time = m.groupValues[1]
+    val stamp = m.groupValues[1].trim()
+    val date = stamp.substringBefore(' ', "")  // 예전 기록은 날짜 없이 "HH:mm:ss"만
+    val time = stamp.substringAfter(' ')
     val tag = m.groupValues[2]
     val body = m.groupValues[3].trim().removePrefix("Data").trim().removePrefix(":").trim()
     val kind = when {
@@ -60,5 +62,5 @@ fun parseHistory(raw: String): HistItem {
     val tokens = body.split(" ").filter { it.isNotBlank() }
     val candidate = if (kind == HistKind.VERIFY_ERR) tokens.firstOrNull() else tokens.lastOrNull()
     val code = candidate?.takeIf { CODE_RE.matches(it) }
-    return HistItem(time, kind, body, code)
+    return HistItem(time, kind, body, code, date)
 }
