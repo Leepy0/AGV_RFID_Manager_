@@ -88,13 +88,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import com.example.agv_rfid_manager.data.HistItem
@@ -372,6 +378,11 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
     val tick = rememberTick()
     val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
+    // I·O 전환 표시: 칸 위에 새 글자를 잠깐 띄움 (누르는 손가락이 칸을 가려서)
+    var swapSeq by remember { mutableIntStateOf(0) }
+    var swapShown by remember { mutableStateOf(false) }
+    LaunchedEffect(swapSeq) { if (swapSeq > 0) { swapShown = true; delay(700); swapShown = false } }
+    val latestPart1 by rememberUpdatedState(state.part1)
     val latestPart3 by rememberUpdatedState(state.part3)
     val boxShape = RoundedCornerShape(16.dp)
     val boxMod = Modifier.clip(boxShape).background(c.solid).border(1.dp, c.line, boxShape)
@@ -405,13 +416,25 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
                 },
                 textStyle = mono(34.sp).copy(color = c.ink, textAlign = TextAlign.Center),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                // 영문 키보드 요청: ASCII 강제 + 영어 힌트 (따르는지는 키보드 앱에 달림)
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Ascii,
+                    capitalization = KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false,
+                    hintLocales = LocaleList("en"),
+                ),
                 cursorBrush = SolidColor(c.blue),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .then(boxMod)
                     .onFocusChanged { fs ->
+                        // 포커스 시 전체 선택 (바로 덮어쓰기)
+                        if (fs.isFocused) scope.launch {
+                            delay(80)
+                            val v = latestPart1
+                            actions.setPart1(v.copy(selection = TextRange(0, v.text.length)))
+                        }
                         // 비운 채로 떠나면 0으로 복구 (3자리 코드가 써지는 것 방지)
                         if (!fs.isFocused && state.part1.text.isEmpty()) actions.setPart1(TextFieldValue("0"))
                     },
@@ -426,13 +449,21 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
                     .then(boxMod)
                     .combinedClickable(
                         onClick = { menuOpen = true },
-                        onLongClick = ioSwap?.let { next -> { tick(); actions.setPart2(next) } },
+                        onLongClick = ioSwap?.let { next -> { actions.swapFeedback(); actions.setPart2(next); swapSeq++ } },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(state.part2, style = mono(34.sp), color = c.blue)
                     Icon(Icons.Rounded.ExpandMore, null, tint = c.ink3, modifier = Modifier.size(18.dp))
+                }
+                if (swapShown) {
+                    val lift = with(LocalDensity.current) { 84.dp.roundToPx() }
+                    Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -lift)) {
+                        Box(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).background(c.blue), contentAlignment = Alignment.Center) {
+                            Text(state.part2, style = mono(40.sp), color = Color.White)
+                        }
+                    }
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     cmdTypes.forEach { option ->
