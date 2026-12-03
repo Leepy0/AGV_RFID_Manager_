@@ -204,7 +204,8 @@ class MainActivity : ComponentActivity(), TagActions {
         }
     }
 
-    private fun now(): String = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+    // 날짜도 저장해야 전체 기록에서 날짜가 바뀌는 곳을 표시할 수 있음 (예전 기록은 시각만 있음)
+    private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
 
     private fun addHistoryEntry(entry: String) {
         tagState.history.add(0, "[${now()}] $entry")
