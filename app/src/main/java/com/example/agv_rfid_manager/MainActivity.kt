@@ -174,6 +174,17 @@ class MainActivity : ComponentActivity(), TagActions {
         lifecycleScope.launch { RFIDStore.edit { it[Keys.PART1] = p1; it[Keys.PART2] = p2; it[Keys.PART3] = p3 } }
     }
 
+    // I·O 길게 눌러 전환: 손가락에 가려 글자가 안 보이므로 진동 두 번으로 알림 (시스템 터치 진동 설정과 무관, 앱 진동 설정은 따름)
+    override fun swapFeedback() {
+        if (!settings.vib) return
+        try {
+            val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 40, 60, 40), -1))
+        } catch (e: Exception) {
+            CrashLogger.write(this, "WARN vibrate", e)
+        }
+    }
+
     override fun requestWrite(code: String) {
         tagState.targetCode = code
         tagState.status = TagStatus.WRITING

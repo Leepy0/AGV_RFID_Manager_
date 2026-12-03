@@ -43,6 +43,7 @@ class SettingsState {
 interface TagActions {
     fun setPart1(v: TextFieldValue)
     fun setPart2(v: String)
+    fun swapFeedback()
     fun setPart3(v: TextFieldValue)
     fun requestWrite(code: String)
     fun setContinuous(on: Boolean)
