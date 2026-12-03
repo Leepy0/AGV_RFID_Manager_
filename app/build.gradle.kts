@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val appVersionName = "2.7.1"
+val appVersionName = "2.7.2"
 
 // versionCode = git 커밋 수 (PC·CI 빌드 모두 같은 값, 커밋마다 자동 증가 → Play 업로드마다 커져야 함)
 // CI는 checkout fetch-depth: 0 필요. git이 없으면 1
