@@ -105,6 +105,7 @@ import com.example.agv_rfid_manager.data.TagActions
 import com.example.agv_rfid_manager.data.TagState
 import com.example.agv_rfid_manager.data.TagStatus
 import com.example.agv_rfid_manager.data.commandDesc
+import com.example.agv_rfid_manager.data.dayLabel
 import com.example.agv_rfid_manager.data.dataStore
 import com.example.agv_rfid_manager.data.getCommands
 import com.example.agv_rfid_manager.data.loadCode
@@ -122,6 +123,7 @@ import com.example.agv_rfid_manager.ui.theme.t
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class SheetType { CODES, HISTORY }
 
@@ -559,20 +561,23 @@ fun PresetRow(fullCode: String, onLoad: (String) -> Unit) {
 fun RecentSection(history: List<String>, onLoad: (String) -> Unit, onAll: () -> Unit) {
     val c = AppTheme.colors
     val items = history.asSequence().map { parseHistory(it) }.filter { it.kind != HistKind.SYSTEM }.take(3).toList()
+    val isKor = LocalIsKor.current
+    val today = LocalDate.now().toString()  // yyyy-MM-dd, 기록의 날짜와 같은 형식
     SectionHeader(t("rec_title"), t("rec_all"), Icons.Rounded.ChevronRight, onAll)
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 2.dp)) {
         if (items.isEmpty()) {
             Text(t("rec_empty"), fontSize = 14.sp, color = c.ink3, modifier = Modifier.padding(vertical = 14.dp))
         }
         items.forEachIndexed { i, item ->
-            HistoryRow(item, onLoad)
+            HistoryRow(item, onLoad, dayLabel(item.date, today, isKor))
             if (i < items.lastIndex) HorizontalDivider(thickness = 0.5.dp, color = c.line)
         }
     }
 }
 
+// day: 시각 앞에 붙일 날짜 (최근 작업에서 오늘이 아닌 항목만, 전체 기록은 날짜 머리줄이 있어 비움)
 @Composable
-fun HistoryRow(item: HistItem, onLoad: (String) -> Unit) {
+fun HistoryRow(item: HistItem, onLoad: (String) -> Unit, day: String = "") {
     val c = AppTheme.colors
     val (color, icon, label) = when (item.kind) {
         HistKind.READ -> Triple(c.green, Icons.Rounded.Nfc, t("h_read"))
@@ -607,7 +612,7 @@ fun HistoryRow(item: HistItem, onLoad: (String) -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(item.time, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.ink3)
+        Text(if (day.isEmpty()) item.time else "$day ${item.time}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.ink3)
     }
 }
 

@@ -26,16 +26,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.agv_rfid_manager.data.Keys
 import com.example.agv_rfid_manager.data.PerfSetting
 import com.example.agv_rfid_manager.data.RFIDStore
 import com.example.agv_rfid_manager.data.SettingsState
+import com.example.agv_rfid_manager.data.TagProtocol
 import com.example.agv_rfid_manager.data.TagActions
 import com.example.agv_rfid_manager.data.TagState
 import com.example.agv_rfid_manager.data.TagStatus
 import com.example.agv_rfid_manager.data.ThemeMode
 import com.example.agv_rfid_manager.data.dataStore
+import com.example.agv_rfid_manager.data.pruneHistory
 import com.example.agv_rfid_manager.data.tr
 import com.example.agv_rfid_manager.device.AppUpdater
 import com.example.agv_rfid_manager.device.CrashLogger
@@ -45,6 +48,7 @@ import com.example.agv_rfid_manager.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +77,8 @@ class MainActivity : ComponentActivity(), TagActions {
     // 통신이 응답 없이 멈추면 이후 태그를 전부 못 받아 앱 재시작이 필요했음 → 오래 멈춘 통신은 끊고 새 태그를 받는다
     private var nfcJob: Job? = null
     private var nfcStartedAt = 0L
+    // 통신마다 감시: NFC_STUCK_MS 뒤에도 그 통신이 안 끝났으면 태그를 다시 대지 않아도 스스로 끊는다
+    private var nfcWatchdog: Job? = null
     @Volatile private var activeTech: NfcV? = null
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
@@ -208,8 +214,11 @@ class MainActivity : ComponentActivity(), TagActions {
     private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
 
     private fun addHistoryEntry(entry: String) {
-        tagState.history.add(0, "[${now()}] $entry")
-        if (tagState.history.size > 100) tagState.history.removeAt(tagState.history.lastIndex)
+        val stamp = now()
+        tagState.history.add(0, "[$stamp] $entry")
+        // 보관 상한: 최근 7일 또는 100개 (부팅 때도 BOOT 기록을 추가하며 여기서 정리·저장됨)
+        val kept = pruneHistory(tagState.history, stamp.take(10))
+        if (kept.size != tagState.history.size) { tagState.history.clear(); tagState.history.addAll(kept) }
         // 메인 스레드에서 문자열로 복사 후 저장 (다른 스레드에서 리스트 순회 방지)
         val snapshot = tagState.history.joinToString("|")
         lifecycleScope.launch { RFIDStore.edit { it[Keys.HISTORY] = snapshot } }
@@ -223,6 +232,19 @@ class MainActivity : ComponentActivity(), TagActions {
         nfcAdapter?.let {
             tagState.nfcEnabled = it.isEnabled
             it.enableForegroundDispatch(this, pendingIntent, null, null)
+        }
+    }
+
+    // 감시로 끊은 뒤 태그 감지 자체가 끊겼을 수 있어 포그라운드 디스패치를 다시 건다 (onResume과 같은 인자)
+    private fun restartForegroundDispatch() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        try {
+            nfcAdapter?.let {
+                it.disableForegroundDispatch(this)
+                it.enableForegroundDispatch(this, pendingIntent, null, null)
+            }
+        } catch (e: Exception) {
+            CrashLogger.write(this, "WARN nfc dispatch", e)
         }
     }
 
@@ -241,6 +263,7 @@ class MainActivity : ComponentActivity(), TagActions {
         } else {
             @Suppress("DEPRECATION") intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
         }) ?: return
+        // 감시가 놓친 경우의 백업: 끊긴 통신은 isActive가 false라 같은 멈춤을 두 번 끊지 않음
         if (nfcJob?.isActive == true) {
             val busyMs = SystemClock.elapsedRealtime() - nfcStartedAt
             if (busyMs < NFC_STUCK_MS) return  // 통신 중에 같은 태그가 다시 감지된 것: 무시
@@ -251,12 +274,23 @@ class MainActivity : ComponentActivity(), TagActions {
         val verify = settings.autoVerify
         val kor = isKor
         nfcStartedAt = SystemClock.elapsedRealtime()
-        nfcJob = lifecycleScope.launch {
+        val job = lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 if (writing) writeAndVerifyTag(tag, target, verify, kor) else readTag(tag, kor)
             }
             applyResult(result)
         }
+        nfcJob = job
+        nfcWatchdog?.cancel()
+        val watchdog = lifecycleScope.launch {
+            delay(NFC_STUCK_MS)
+            if (nfcJob !== job || !job.isActive) return@launch
+            abortStuckNfc(SystemClock.elapsedRealtime() - nfcStartedAt)
+            setError(tr("err_comm", isKor), tr("err_retry", isKor))  // 다른 통신 오류와 같은 화면 (연속 쓰기도 1초 뒤 쓰기 대기로 복귀)
+            restartForegroundDispatch()
+        }
+        nfcWatchdog = watchdog
+        job.invokeOnCompletion { watchdog.cancel() }  // 통신이 먼저 끝나면 감시 중지
     }
 
     // 멈춘 통신 끊기: 다른 스레드에서 close()하면 막혀 있던 transceive가 IOException으로 풀린다 (TagTechnology.close 명세)
@@ -308,15 +342,7 @@ class MainActivity : ComponentActivity(), TagActions {
         playFeedback(false)
     }
 
-    private fun parseBlock(res: ByteArray): String =
-        String(res.copyOfRange(1, res.size), Charsets.US_ASCII).replace(Regex("[^A-Za-z0-9]"), "").trim()
-
-    private fun readCommand(tag: Tag) = ByteArray(11).apply {
-        this[0] = 0x22; this[1] = 0x20; System.arraycopy(tag.id, 0, this, 2, 8); this[10] = 0x00
-    }
-
-    private fun ok(res: ByteArray?) = res != null && res.isNotEmpty() && res[0].toInt() == 0
-
+    // 명령 바이트·응답 해석은 TagProtocol (단위 테스트 대상)
     private fun commError(e: Exception, where: String, kor: Boolean): TagResult {
         // 태그 이탈(TagLost)은 정상 상황이라 제외하고 기록
         if (e !is TagLostException) CrashLogger.write(this, where, e)
@@ -328,8 +354,8 @@ class MainActivity : ComponentActivity(), TagActions {
         activeTech = nfcV
         return try {
             nfcV.connect()
-            val response = nfcV.transceive(readCommand(tag))
-            if (ok(response)) TagResult.Read(parseBlock(response)) else TagResult.Failed(tr("err_read", kor), tr("err_retry", kor))
+            val response = nfcV.transceive(TagProtocol.readCommand(tag.id))
+            if (TagProtocol.ok(response)) TagResult.Read(TagProtocol.parseBlock(response)) else TagResult.Failed(tr("err_read", kor), tr("err_retry", kor))
         } catch (e: Exception) {
             commError(e, "WARN nfc read", kor)
         } finally {
@@ -343,40 +369,30 @@ class MainActivity : ComponentActivity(), TagActions {
         activeTech = nfcV
         return try {
             nfcV.connect()
-            val readCmd = readCommand(tag)
+            val readCmd = TagProtocol.readCommand(tag.id)
 
             // 쓰기 전 기존값 읽기 (실패해도 쓰기는 진행, 태그 이탈은 그대로 오류 처리)
             val oldData: String? = try {
                 val r = nfcV.transceive(readCmd)
-                if (ok(r)) parseBlock(r) else null
+                if (TagProtocol.ok(r)) TagProtocol.parseBlock(r) else null
             } catch (e: TagLostException) {
                 throw e
             } catch (_: Exception) {
                 null
             }
-            // 이력 표기: 기존 → 신규 (마지막 토큰이 신규값이어야 이력 클릭 시 코드 불러오기가 동작함)
-            val change = when {
-                oldData == null -> data
-                oldData == data -> "= $data"
-                else -> "${oldData.ifEmpty { "EMPTY" }} → $data"
-            }
-            // 되돌리기 대상: 정상 4자리 코드이고 값이 바뀐 경우만
-            val undoCode = if (oldData != null && oldData.length == 4 && oldData != data) oldData else ""
+            val change = TagProtocol.changeText(oldData, data)
+            val undoCode = TagProtocol.undoCode(oldData, data)
 
-            val blockData = data.toByteArray(Charsets.US_ASCII).let { b -> ByteArray(4) { i -> if (i < b.size) b[i] else 0x20.toByte() } }
-            val cmd = ByteArray(15).apply {
-                this[0] = 0x22; this[1] = 0x21; System.arraycopy(tag.id, 0, this, 2, 8); this[10] = 0x00; System.arraycopy(blockData, 0, this, 11, 4)
-            }
-            val response = nfcV.transceive(cmd)
+            val response = nfcV.transceive(TagProtocol.writeCommand(tag.id, data))
 
             when {
-                !ok(response) -> TagResult.Failed(tr("err_write", kor), tr("err_retry", kor))
+                !TagProtocol.ok(response) -> TagResult.Failed(tr("err_write", kor), tr("err_retry", kor))
                 !verify -> TagResult.Written(data, undoCode, change, "[WRITE OK] : $change")
                 else -> {
                     val readRes = nfcV.transceive(readCmd)
-                    if (ok(readRes)) {
-                        val readData = parseBlock(readRes)
-                        if (readData == data) TagResult.Written(data, undoCode, "$change · ${tr("verify_ok", kor)}", "[WRITE+VERIFY OK] : $change")
+                    if (TagProtocol.ok(readRes)) {
+                        val readData = TagProtocol.parseBlock(readRes)
+                        if (TagProtocol.verified(readData, data)) TagResult.Written(data, undoCode, "$change · ${tr("verify_ok", kor)}", "[WRITE+VERIFY OK] : $change")
                         else TagResult.Failed(tr("err_verify", kor), "$data ≠ ${readData.ifEmpty { "EMPTY" }}", "[VERIFY ERR] : $data != $readData")
                     } else {
                         TagResult.Failed(tr("err_verify", kor), tr("err_retry", kor))

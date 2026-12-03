@@ -1,5 +1,7 @@
 package com.example.agv_rfid_manager.data
 
+import java.time.LocalDate
+
 // 공통 태그 코드와 뜻 (언어별로 한 번만 만들어 재사용)
 fun getCommands(isKor: Boolean): List<Pair<String, String>> = if (isKor) commandsKor else commandsEng
 private val commandsKor by lazy { buildCommands(true) }
@@ -63,4 +65,18 @@ fun parseHistory(raw: String): HistItem {
     val candidate = if (kind == HistKind.VERIFY_ERR) tokens.firstOrNull() else tokens.lastOrNull()
     val code = candidate?.takeIf { CODE_RE.matches(it) }
     return HistItem(time, kind, body, code, date)
+}
+
+// 기록 보관 상한: 오늘(yyyy-MM-dd) 기준 keepDays일보다 오래된 항목을 지우고 최대 maxCount개 (최신이 0번)
+// 날짜 없는 예전 기록은 개수 상한만 적용
+fun pruneHistory(list: List<String>, today: String, maxCount: Int = 100, keepDays: Int = 7): List<String> {
+    val cutoff = LocalDate.parse(today).minusDays(keepDays.toLong()).toString()
+    return list.filter { val d = parseHistory(it).date; d.isEmpty() || d >= cutoff }.take(maxCount)
+}
+
+// 최근 작업 시각 앞 날짜: 오늘·날짜 없음은 "", 어제는 "어제", 그 전은 MM-dd
+fun dayLabel(date: String, today: String, isKor: Boolean): String = when {
+    date.isEmpty() || date == today -> ""
+    date == LocalDate.parse(today).minusDays(1).toString() -> tr("h_yday", isKor)
+    else -> date.takeLast(5)
 }
