@@ -78,7 +78,19 @@ class MainActivity : ComponentActivity(), TagActions {
     private var nfcStartedAt = 0L
     // 통신마다 감시: NFC_STUCK_MS 뒤에도 그 통신이 안 끝났으면 태그를 다시 대지 않아도 스스로 끊는다
     private var nfcWatchdog: Job? = null
-    @Volatile private var activeTech: NfcV? = null
+
+    companion object {
+        // 통신 중인 태그 연결은 프로세스 전체에서 하나만 추적 (액티비티 인스턴스가 아니라).
+        // 뒤로가기로 액티비티가 종료되면 lifecycleScope와 감시가 함께 취소되는데, 멈춘 transceive는 IO 스레드에 그대로 남아
+        // NFC 서비스가 그 연결에 묶인다 → 다시 실행한 새 액티비티에서 태그가 전혀 감지되지 않았음 (앱 강제 종료 전까지).
+        @Volatile private var activeTech: NfcV? = null
+
+        // 다른 스레드에서 close()하면 막혀 있던 transceive가 IOException으로 풀린다 (TagTechnology.close 명세).
+        // 액티비티가 종료된 뒤에도 실행돼야 하므로 lifecycleScope가 아닌 별도 스레드에서 닫는다
+        private fun closeTechAsync(tech: NfcV) {
+            Thread({ try { tech.close() } catch (_: Exception) {} }, "nfc-close").start()
+        }
+    }
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -237,6 +249,8 @@ class MainActivity : ComponentActivity(), TagActions {
     // ---------- NFC ----------
     override fun onResume() {
         super.onResume()
+        // 이전 인스턴스가 남긴 연결 정리 (이 인스턴스의 통신이 없는데 연결이 남아 있으면 끊긴 액티비티의 것)
+        if (nfcJob?.isActive != true) activeTech?.let { activeTech = null; closeTechAsync(it) }
         ContextCompat.registerReceiver(this, nfcStateReceiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         nfcAdapter?.let {
             tagState.nfcEnabled = it.isEnabled
@@ -262,6 +276,11 @@ class MainActivity : ComponentActivity(), TagActions {
         unregisterReceiver(nfcStateReceiver)
         nfcAdapter?.disableForegroundDispatch(this)
         savePartsIfDirty()
+    }
+
+    override fun onStop() {
+        releaseNfc()
+        super.onStop()
     }
 
     // 태그 통신은 블로킹 I/O라 메인 스레드에서 하면 화면이 멈춤 → IO 스레드에서 처리하고 결과만 메인에 반영
@@ -307,8 +326,17 @@ class MainActivity : ComponentActivity(), TagActions {
         CrashLogger.write(this, "WARN nfc stuck", IllegalStateException("tag I/O blocked ${busyMs}ms"))
         addHistoryEntry("[NFC RESET] ${busyMs / 1000}s")
         nfcJob?.cancel()  // 늦게 끝나도 결과는 화면에 반영하지 않음
-        val tech = activeTech
-        if (tech != null) lifecycleScope.launch(Dispatchers.IO) { try { tech.close() } catch (_: Exception) {} }
+        activeTech?.let { closeTechAsync(it) }
+    }
+
+    // 화면을 떠날 때(뒤로가기·홈·화면 꺼짐) 진행 중인 통신을 끊는다. onPause가 아닌 onStop에서 하는 이유:
+    // 태그 감지 인텐트가 올 때마다 onPause→onNewIntent→onResume이 일어나므로 onPause에서 끊으면 정상 통신까지 끊긴다
+    private fun releaseNfc() {
+        nfcWatchdog?.cancel()
+        nfcWatchdog = null
+        nfcJob?.cancel()
+        nfcJob = null
+        activeTech?.let { activeTech = null; closeTechAsync(it) }
     }
 
     // 태그 통신 결과 (IO 스레드에서 만들어 메인 스레드에서 상태에 반영)
@@ -442,6 +470,7 @@ class MainActivity : ComponentActivity(), TagActions {
     }
 
     override fun onDestroy() {
+        releaseNfc()
         try { toneGenerator?.release() } catch (_: Exception) {}
         toneGenerator = null
         super.onDestroy()
