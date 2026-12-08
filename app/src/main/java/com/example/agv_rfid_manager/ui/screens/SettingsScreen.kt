@@ -128,6 +128,8 @@ fun SettingsContent(settings: SettingsState, autoLow: Boolean, bottomPadding: Dp
         OneGroup(t("s_nfc")) {
             OneRow(t("s_verify"), t("s_verify_d"), trailing = { OneUiSwitch(settings.autoVerify) }) { putBool(Keys.AUTO_VERIFY, !settings.autoVerify) }
             OneDivider()
+            OneRow(t("s_vol"), t("s_vol_d"), trailing = { OneUiSwitch(settings.volumeKey) }) { putBool(Keys.VOLUME_KEY, !settings.volumeKey) }
+            OneDivider()
             OneRow(t("s_cmd"), settings.cmdTypes, summaryBlue = true) { dialog = SettingDialog.CMD }
         }
         OneGroup(t("s_data")) {

@@ -16,7 +16,9 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.KeyEvent
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity(), TagActions {
                     settings.isKor = p[Keys.IS_KOR] ?: true
                     settings.cmdTypes = p[Keys.CMD_TYPES] ?: "TIOBD"
                     settings.showHistory = p[Keys.SHOW_HISTORY] ?: true
+                    settings.volumeKey = p[Keys.VOLUME_KEY] ?: true
                     // 테마: 새 값 우선, 없으면 v1.x 다크 모드 값을 옮기고, 둘 다 없으면 다크
                     settings.themeMode = p[Keys.THEME_MODE]
                         ?: p[Keys.DARK_MODE]?.let { if (it) ThemeMode.DARK else ThemeMode.LIGHT }
@@ -203,8 +206,37 @@ class MainActivity : ComponentActivity(), TagActions {
     }
 
     override fun setContinuous(on: Boolean) {
+        if (on) tagState.contCount = 0
+        else if (tagState.isContinuous && tagState.contCount > 0) {
+            Toast.makeText(this, tr("t_cont_end", isKor).format(tagState.contCount), Toast.LENGTH_SHORT).show()
+        }
         tagState.isContinuous = on
         if (!on) tagState.status = TagStatus.IDLE
+    }
+
+    // ---------- 볼륨 버튼 쓰기 ----------
+    // 태그 화면에서 볼륨 버튼 = 맨 아래 버튼 한 번 누르기 (장갑·한 손 작업용). 그 밖의 화면에서는 원래대로 음량 조절
+    private fun isVolumeKey(keyCode: Int) = keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+    private fun volumeKeyActive() = settings.volumeKey && tagState.tagScreenShown
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!isVolumeKey(keyCode) || !volumeKeyActive()) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) {
+            val code = tagState.fullCode
+            when {
+                tagState.isContinuous -> setContinuous(false)
+                tagState.status == TagStatus.WRITING -> cancelWrite()
+                code.length == 4 -> requestWrite(code)
+                else -> return true  // 코드가 덜 입력됨: 아무것도 안 함 (음량도 안 바뀜)
+            }
+            window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        return true  // 누르고 있어도 음량이 바뀌지 않게 소비
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (isVolumeKey(keyCode) && volumeKeyActive()) return true
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun revertToWriting() {
@@ -362,6 +394,7 @@ class MainActivity : ComponentActivity(), TagActions {
                 tagState.prevCode = r.undoCode
                 tagState.detail = r.detail
                 tagState.eventTime = now()
+                if (tagState.isContinuous) tagState.contCount++
                 tagState.status = TagStatus.WRITE_SUCCESS
                 addHistoryEntry(r.history)
                 playFeedback(true)

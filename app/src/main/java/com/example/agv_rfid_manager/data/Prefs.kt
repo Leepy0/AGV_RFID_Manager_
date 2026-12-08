@@ -16,6 +16,7 @@ object Keys {
     val IS_KOR = booleanPreferencesKey("is_kor")
     val CMD_TYPES = stringPreferencesKey("cmd_types")
     val SHOW_HISTORY = booleanPreferencesKey("show_history")
+    val VOLUME_KEY = booleanPreferencesKey("volume_key_write")
     val DARK_MODE = booleanPreferencesKey("dark_mode")      // v1.x 테마 값 (마이그레이션용)
     val THEME_MODE = stringPreferencesKey("theme_mode")     // light / dark / system
     val PERF_MODE = stringPreferencesKey("perf_mode")       // auto / full / low

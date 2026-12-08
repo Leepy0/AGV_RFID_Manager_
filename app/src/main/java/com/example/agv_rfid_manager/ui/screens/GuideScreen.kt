@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +85,7 @@ fun GuideContent(bottomPadding: Dp) {
                 Triple(Icons.Rounded.AllInclusive, "g_3", "g_3_d"),
                 Triple(Icons.Rounded.Save, "g_4", "g_4_d"),
                 Triple(Icons.Rounded.Undo, "g_5", "g_5_d"),
+                Triple(Icons.Rounded.VolumeUp, "g_7", "g_7_d"),
                 Triple(Icons.Rounded.History, "g_6", "g_6_d"),
             )
             LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
