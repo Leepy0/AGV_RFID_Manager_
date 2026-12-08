@@ -31,6 +31,8 @@ val Strings: Map<String, Array<String>> = mapOf(
     "st_done" to arrayOf("Write complete", "쓰기 완료"),
     "st_cont" to arrayOf("Continuous writing", "연속 쓰기 중"),
     "st_cont_sub" to arrayOf("Hold the next tag", "다음 태그를 대세요"),
+    "st_cont_cnt" to arrayOf("%d written · hold the next tag", "%d장 완료 · 다음 태그를 대세요"),
+    "st_cont_nth" to arrayOf("Write complete · #%d", "쓰기 완료 · %d장째"),
     "st_err" to arrayOf("Error", "오류"),
     "verify_ok" to arrayOf("verified", "검증 OK"),
     "chip_undo" to arrayOf("Undo (%s)", "되돌리기 (%s)"),
@@ -72,6 +74,8 @@ val Strings: Map<String, Array<String>> = mapOf(
     "btn_write_hint" to arrayOf("Hold for continuous write", "길게 누르면 연속 쓰기"),
     "btn_cancel" to arrayOf("Cancel write", "쓰기 취소"),
     "btn_stop" to arrayOf("Stop continuous", "연속 쓰기 종료"),
+    "btn_stop_n" to arrayOf("Stop continuous (%d)", "연속 쓰기 종료 (%d장)"),
+    "t_cont_end" to arrayOf("Continuous write finished: %d tags", "연속 쓰기 종료: %d장 썼어요"),
 
     // 시트·대화상자 공통
     "sh_codes" to arrayOf("Common tags", "공통 태그"),
@@ -112,6 +116,8 @@ val Strings: Map<String, Array<String>> = mapOf(
     "s_verify" to arrayOf("Auto-verify after write", "쓰기 후 자동 검증"),
     "s_verify_d" to arrayOf("Reads the tag again to check", "쓴 값을 다시 읽어 확인"),
     "s_cmd" to arrayOf("Command types", "커맨드 타입"),
+    "s_vol" to arrayOf("Write with volume keys", "볼륨 버튼으로 쓰기"),
+    "s_vol_d" to arrayOf("On the Tag screen, a volume key works like the main button", "태그 화면에서 볼륨 버튼이 맨 아래 버튼과 같이 동작"),
     "s_cmd_d" to arrayOf("Allowed letters, in order (e.g. TIOBD)", "사용할 알파벳, 순서대로 (예: TIOBD)"),
     "s_data" to arrayOf("Data", "데이터"),
     "s_crash" to arrayOf("Crash log", "크래시 로그"),
@@ -139,6 +145,8 @@ val Strings: Map<String, Array<String>> = mapOf(
     "g_4_d" to arrayOf("• Tap: load the code\n• [Edit] then tap a slot: save the current code\n• Long press also saves", "• 누르기: 코드 불러오기\n• [편집] 후 칸 누르기: 현재 코드 저장\n• 길게 눌러도 저장됩니다"),
     "g_5" to arrayOf("Undo", "되돌리기"),
     "g_5_d" to arrayOf("After a write, press [Undo] and hold the same tag to restore its previous code.", "쓰기 후 [되돌리기]를 누르고 같은 태그에 대면 이전 코드로 돌아갑니다."),
+    "g_7" to arrayOf("Volume keys", "볼륨 버튼"),
+    "g_7_d" to arrayOf("On the Tag screen, press a volume key to start a write, cancel it, or stop continuous writing. You can turn this off in Settings.", "태그 화면에서 볼륨 버튼(위·아래 아무거나)을 누르면 맨 아래 버튼을 누른 것과 같습니다. 쓰기 시작, 쓰기 취소, 연속 쓰기 종료. 설정에서 끌 수 있어요."),
     "g_6" to arrayOf("Activity", "작업 기록"),
     "g_6_d" to arrayOf("Recent activity is shown below the presets. Press [All] for the full log. Tap a record to load its code.", "프리셋 아래에 최근 작업이 보입니다. [전체]로 모든 기록을 보고, 기록을 누르면 코드를 불러옵니다."),
 )

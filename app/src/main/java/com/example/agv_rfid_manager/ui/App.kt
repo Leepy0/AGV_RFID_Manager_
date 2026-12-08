@@ -108,6 +108,8 @@ fun MainApp(
     TagEffects(tag, actions, settings)
     LaunchedEffect(sheet) { sheet?.let { lastSheet = it } }
     BackHandler(enabled = sheet != null) { sheet = null }
+    // 볼륨 버튼 쓰기는 태그 화면이 보이고 시트가 닫혀 있을 때만
+    LaunchedEffect(tab, sheet) { tag.tagScreenShown = tab == 0 && sheet == null }
 
     val load: (String) -> Unit = { code -> loadCode(code, actions); focus.clearFocus(); sheet = null }
 

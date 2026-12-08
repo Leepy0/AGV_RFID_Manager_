@@ -245,10 +245,18 @@ fun StatusCard(state: TagState, onLoad: (String) -> Unit, onUndo: (String) -> Un
 
     val look = when {
         nfcOff -> StatusLook(c.red, Icons.Rounded.Nfc, t("nfc_off"), t("nfc_off_sub"), null, "")
-        cont && s == TagStatus.WRITING -> StatusLook(c.indigo, Icons.Rounded.AllInclusive, t("st_cont"), t("st_cont_sub"), state.targetCode, commandDesc(state.targetCode, isKor))
+        cont && s == TagStatus.WRITING -> StatusLook(
+            c.indigo, Icons.Rounded.AllInclusive, t("st_cont"),
+            if (state.contCount > 0) t("st_cont_cnt").format(state.contCount) else t("st_cont_sub"),
+            state.targetCode, commandDesc(state.targetCode, isKor),
+        )
         s == TagStatus.WRITING -> StatusLook(c.orange, Icons.Rounded.Edit, t("st_wait"), t("st_wait_sub"), state.targetCode, commandDesc(state.targetCode, isKor))
         s == TagStatus.READ_SUCCESS -> StatusLook(c.green, Icons.Rounded.CheckCircle, t("st_read"), t("st_read_at").format(state.eventTime), state.currentTag, commandDesc(state.currentTag, isKor))
-        s == TagStatus.WRITE_SUCCESS -> StatusLook(c.blue, Icons.Rounded.DoneAll, t("st_done"), state.detail, state.currentTag, commandDesc(state.currentTag, isKor))
+        s == TagStatus.WRITE_SUCCESS -> StatusLook(
+            c.blue, Icons.Rounded.DoneAll,
+            if (cont && state.contCount > 0) t("st_cont_nth").format(state.contCount) else t("st_done"),
+            state.detail, state.currentTag, commandDesc(state.currentTag, isKor),
+        )
         s == TagStatus.ERROR -> StatusLook(c.red, Icons.Rounded.Error, t("st_err"), state.detail, null, "")
         else -> StatusLook(c.blue, Icons.Rounded.Nfc, t("st_idle"), t("st_idle_sub"), null, "")
     }
@@ -655,7 +663,11 @@ fun TagActionBar(state: TagState, actions: TagActions, floating: Boolean, modifi
     val ready = fullCode.length == 4  // 첫째 자리가 비어 있으면 3자리 → 쓰기 막음
     Column(modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), GlassLevel.REGULAR, floating).padding(10.dp)) {
         when {
-            state.isContinuous -> ActionButton(Icons.Rounded.Stop, t("btn_stop"), c.indigo, height = 72.dp) { actions.setContinuous(false) }
+            state.isContinuous -> ActionButton(
+                Icons.Rounded.Stop,
+                if (state.contCount > 0) t("btn_stop_n").format(state.contCount) else t("btn_stop"),
+                c.indigo, height = 72.dp,
+            ) { actions.setContinuous(false) }
             state.status == TagStatus.WRITING -> ActionButton(Icons.Rounded.Close, t("btn_cancel"), c.orange, tinted = true, height = 72.dp) { actions.cancelWrite() }
             else -> ActionButton(
                 Icons.Rounded.Edit, t("btn_write"), c.blue, code = fullCode, height = 72.dp,

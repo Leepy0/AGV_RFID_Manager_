@@ -18,6 +18,8 @@ class TagState {
     var errorTitle by mutableStateOf("")      // 오류 제목
     var eventTime by mutableStateOf("")       // 읽기/쓰기 시각 (HH:mm:ss)
     var isContinuous by mutableStateOf(false) // 연속 쓰기 진행 중
+    var contCount by mutableStateOf(0)        // 이번 연속 쓰기에서 쓴 장수
+    var tagScreenShown by mutableStateOf(false) // 태그 화면이 보이는 중 (볼륨 버튼 쓰기용)
     var nfcEnabled by mutableStateOf(false)
     var part1 by mutableStateOf(TextFieldValue("0"))
     var part2 by mutableStateOf("T")
@@ -35,6 +37,7 @@ class SettingsState {
     var isKor by mutableStateOf(true)
     var cmdTypes by mutableStateOf("TIOBD")
     var showHistory by mutableStateOf(true)
+    var volumeKey by mutableStateOf(true)
     var themeMode by mutableStateOf(ThemeMode.DARK)
     var perfMode by mutableStateOf(PerfSetting.AUTO)
 }
