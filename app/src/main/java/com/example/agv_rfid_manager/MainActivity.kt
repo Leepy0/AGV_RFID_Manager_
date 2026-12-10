@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.agv_rfid_manager.data.Keys
 import com.example.agv_rfid_manager.data.PerfSetting
 import com.example.agv_rfid_manager.data.RFIDStore
@@ -116,6 +117,15 @@ class MainActivity : ComponentActivity(), TagActions {
         val intent = Intent(this, javaClass).apply { addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) }
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_UPDATE_CURRENT
         pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
+
+        // 화면이 보이는 동안 태그 감지 등록 유지 (armForegroundDispatch 설명 참고): 재개 직후 몇 번, 이후 3초마다
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(300); armForegroundDispatch()
+                delay(1000); armForegroundDispatch()
+                while (true) { delay(3000); armForegroundDispatch() }
+            }
+        }
 
         lifecycleScope.launch {
             try {
@@ -286,10 +296,27 @@ class MainActivity : ComponentActivity(), TagActions {
         // 이전 인스턴스가 남긴 연결 정리 (이 인스턴스의 통신이 없는데 연결이 남아 있으면 끊긴 액티비티의 것)
         if (nfcJob?.isActive != true) activeTech?.let { activeTech = null; closeTechAsync(it) }
         ContextCompat.registerReceiver(this, nfcStateReceiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-        nfcAdapter?.let {
-            tagState.nfcEnabled = it.isEnabled
-            it.enableForegroundDispatch(this, pendingIntent, null, null)
+        nfcAdapter?.let { tagState.nfcEnabled = it.isEnabled }
+        armForegroundDispatch()
+    }
+
+    // 포그라운드 디스패치 등록 (덮어쓰기라 여러 번 불러도 됨, disable 없이 바로 바꾸므로 그 사이 태그를 놓치지 않음).
+    // 등록은 앱 전체에 하나뿐이라, 화면에 보이는데도 등록이 풀리는 경우가 있었다 (Z폴드8·Android 17, 홈/뒤로가기 후 최근 앱으로 재실행 → 태그에 아무 반응 없음):
+    //  - NFC 서비스는 앱이 백그라운드로 갔다는 알림을 늦게 받아 처리하는데, 그게 재실행 뒤에 도착하면 방금 건 등록을 지운다
+    //  - 이전 액티비티 인스턴스가 새 인스턴스보다 늦게 onPause되면 (폴더블 화면 전환 등) 그 해제가 새 등록을 지운다
+    // → 화면이 보이는 동안 주기적으로, 그리고 포커스를 되찾을 때 다시 건다
+    private fun armForegroundDispatch() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        try {
+            nfcAdapter?.enableForegroundDispatch(this, pendingIntent, null, null)
+        } catch (e: Exception) {
+            CrashLogger.write(this, "WARN nfc arm", e)
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) armForegroundDispatch()
     }
 
     // 감시로 끊은 뒤 태그 감지 자체가 끊겼을 수 있어 포그라운드 디스패치를 다시 건다 (onResume과 같은 인자)
