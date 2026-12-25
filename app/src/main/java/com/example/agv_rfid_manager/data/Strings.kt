@@ -130,6 +130,19 @@ val Strings: Map<String, Array<String>> = mapOf(
     "s_ver" to arrayOf("App version", "앱 버전"),
     "s_ver_v" to arrayOf("v%s · build %d", "v%s · 빌드 %d"),
 
+    // 인앱 업데이트 (Google Play)
+    "s_upd" to arrayOf("Check for updates", "업데이트 확인"),
+    "s_upd_d" to arrayOf("Checks Google Play for a new version", "Google Play에서 새 버전 확인"),
+    "s_upd_chk" to arrayOf("Checking…", "확인 중…"),
+    "s_upd_latest" to arrayOf("You're up to date", "최신 버전이에요"),
+    "s_upd_new" to arrayOf("New version available · tap to update", "새 버전이 있어요 · 눌러서 업데이트"),
+    "s_upd_dl" to arrayOf("Downloading… %d%%", "받는 중… %d%%"),
+    "s_upd_ready" to arrayOf("Downloaded · tap to restart", "다 받았어요 · 눌러서 다시 시작"),
+    "s_upd_fail" to arrayOf("Failed · check the network or the Play Store app", "실패 · 네트워크나 Play 스토어 앱을 확인해 주세요"),
+    "upd_ready" to arrayOf("Update ready", "업데이트 준비 완료"),
+    "upd_ready_d" to arrayOf("The app restarts to install the update. Your logs and settings are kept.", "앱을 다시 시작하면 업데이트가 설치돼요. 작업 기록과 설정은 그대로 남아요."),
+    "upd_restart" to arrayOf("Restart", "다시 시작"),
+    "upd_later" to arrayOf("Later", "나중에"),
     "c_empty" to arrayOf("No logs recorded.", "기록된 로그가 없습니다."),
 
     // 가이드

@@ -46,7 +46,7 @@ AGV Tag Reader는 AGV(무인 운반차) 주행로 바닥에 붙은 RFID 태그�
 큰 글자와 큰 버튼, 성공·실패 진동과 소리, 라이트·다크 테마, 한국어·영어를 지원합니다.
 
 ■ 개인정보
-인터넷 권한이 없고 어떤 정보도 수집하거나 외부로 보내지 않습니다.
+인터넷 권한이 없고 태그 코드와 작업 기록을 외부로 보내지 않습니다. 새 버전 확인은 Google Play 스토어가 처리합니다.
 
 ※ NFC가 있는 안드로이드 휴대폰이 필요합니다. ISO 15693(NFC-V) 방식의 AGV 바닥 태그용입니다.
 ```
@@ -113,6 +113,7 @@ Requires an Android phone with NFC. Designed for ISO 15693 (NFC-V) AGV floor tag
 **데이터 보안**
 - 앱이 필수 사용자 데이터 유형을 수집하거나 공유하나요? → **아니요**
 - (아니요를 고르면 암호화·삭제 요청 질문은 건너뜀)
+- v2.7.7부터 Play 인앱 업데이트 라이브러리 사용: 업데이트 확인 때 Google Play가 기기 메타데이터·앱 버전을 처리함 (https://developer.android.com/guide/playcore/in-app-updates 의 Data safety). 답변을 유지할지 출시 전에 확인
 
 **광고**: 광고 없음
 

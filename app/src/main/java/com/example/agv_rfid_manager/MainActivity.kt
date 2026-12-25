@@ -23,6 +23,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.input.TextFieldValue
@@ -45,6 +46,7 @@ import com.example.agv_rfid_manager.data.pruneHistory
 import com.example.agv_rfid_manager.data.tr
 import com.example.agv_rfid_manager.device.CrashLogger
 import com.example.agv_rfid_manager.device.PerfMode
+import com.example.agv_rfid_manager.device.PlayUpdater
 import com.example.agv_rfid_manager.ui.MainApp
 import com.example.agv_rfid_manager.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
@@ -69,6 +71,11 @@ class MainActivity : ComponentActivity(), TagActions {
 
     private val tagState = TagState()
     private val settings = SettingsState()
+
+    // Play 업데이트 확인 창 (결과를 받으려면 onCreate 전에 등록해야 함)
+    private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        PlayUpdater.onFlowResult(this, it.resultCode)
+    }
 
     private val isKor get() = settings.isKor
 
@@ -181,7 +188,7 @@ class MainActivity : ComponentActivity(), TagActions {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             AppTheme(dark = dark, lowEffects = low, isKor = settings.isKor) {
-                MainApp(tag = tagState, actions = this@MainActivity, settings = settings, autoLow = autoLow, onResetAll = ::resetAll)
+                MainApp(tag = tagState, actions = this@MainActivity, settings = settings, autoLow = autoLow, onResetAll = ::resetAll, onCheckUpdate = { PlayUpdater.manualCheck(this@MainActivity, updateLauncher) })
             }
         }
     }
@@ -296,6 +303,7 @@ class MainActivity : ComponentActivity(), TagActions {
         ContextCompat.registerReceiver(this, nfcStateReceiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         nfcAdapter?.let { tagState.nfcEnabled = it.isEnabled }
         armForegroundDispatch()
+        PlayUpdater.autoCheck(this, updateLauncher) { tagState.status == TagStatus.WRITING || tagState.isContinuous || nfcJob?.isActive == true }
     }
 
     // 포그라운드 디스패치 등록 (덮어쓰기라 여러 번 불러도 됨, disable 없이 바로 바꾸므로 그 사이 태그를 놓치지 않음).

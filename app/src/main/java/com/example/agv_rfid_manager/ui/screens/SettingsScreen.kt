@@ -51,6 +51,8 @@ import com.example.agv_rfid_manager.data.RFIDStore
 import com.example.agv_rfid_manager.data.SettingsState
 import com.example.agv_rfid_manager.data.ThemeMode
 import com.example.agv_rfid_manager.device.CrashLogger
+import com.example.agv_rfid_manager.device.PlayUpdater
+import com.example.agv_rfid_manager.device.UpdStep
 import com.example.agv_rfid_manager.ui.components.AppDialog
 import com.example.agv_rfid_manager.ui.components.ChoiceDialog
 import com.example.agv_rfid_manager.ui.components.ConfirmDialog
@@ -66,7 +68,7 @@ private enum class SettingDialog { THEME, FX, LANG, CMD, CRASH, RESET }
 
 // 설정 화면 (갤럭시 One UI 스타일: 큰 제목 영역 + 둥근 그룹 카드 + 파란 요약 글자)
 @Composable
-fun SettingsContent(settings: SettingsState, autoLow: Boolean, bottomPadding: Dp, onResetAll: () -> Unit) {
+fun SettingsContent(settings: SettingsState, autoLow: Boolean, bottomPadding: Dp, onResetAll: () -> Unit, onCheckUpdate: () -> Unit) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,6 +139,18 @@ fun SettingsContent(settings: SettingsState, autoLow: Boolean, bottomPadding: Dp
         }
         OneGroup(t("s_info")) {
             OneRow(t("s_ver"), t("s_ver_v").format(version, versionCode))
+            OneDivider()
+            val updStep = PlayUpdater.step
+            val updSummary = when (updStep) {
+                UpdStep.NONE -> t("s_upd_d")
+                UpdStep.CHECKING -> t("s_upd_chk")
+                UpdStep.LATEST -> t("s_upd_latest")
+                UpdStep.AVAILABLE -> t("s_upd_new")
+                UpdStep.DOWNLOADING -> t("s_upd_dl").format(PlayUpdater.percent)
+                UpdStep.READY -> t("s_upd_ready")
+                UpdStep.FAILED -> t("s_upd_fail")
+            }
+            OneRow(t("s_upd"), updSummary, summaryBlue = updStep == UpdStep.AVAILABLE || updStep == UpdStep.READY, onClick = onCheckUpdate)
         }
         Spacer(Modifier.height(bottomPadding))
     }

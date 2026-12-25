@@ -56,8 +56,13 @@ import androidx.compose.ui.unit.sp
 import com.example.agv_rfid_manager.data.SettingsState
 import com.example.agv_rfid_manager.data.TagActions
 import com.example.agv_rfid_manager.data.TagState
+import com.example.agv_rfid_manager.data.TagStatus
 import com.example.agv_rfid_manager.data.loadCode
+import com.example.agv_rfid_manager.device.PlayUpdater
+import com.example.agv_rfid_manager.ui.components.AppDialog
 import com.example.agv_rfid_manager.ui.components.ConfirmDialog
+import com.example.agv_rfid_manager.ui.components.DialogButtons
+import com.example.agv_rfid_manager.ui.components.DialogTitle
 import com.example.agv_rfid_manager.ui.components.GlassTabBar
 import com.example.agv_rfid_manager.ui.components.noRippleClick
 import com.example.agv_rfid_manager.ui.screens.CodeListSheet
@@ -88,6 +93,7 @@ fun MainApp(
     settings: SettingsState,
     autoLow: Boolean,
     onResetAll: () -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val c = AppTheme.colors
     val focus = LocalFocusManager.current
@@ -121,7 +127,7 @@ fun MainApp(
                 when (tab) {
                     0 -> TagContent(tag, actions, settings, twoPane, contentBottom) { sheet = it }
                     1 -> GuideContent(contentBottom)
-                    else -> SettingsContent(settings, autoLow, contentBottom, onResetAll)
+                    else -> SettingsContent(settings, autoLow, contentBottom, onResetAll, onCheckUpdate)
                 }
                 // 떠 있는 탭바 뒤·아래로 비치는 본문을 배경색으로 서서히 가림
                 val fadeColor = if (tab == 2) c.oneBg else c.bg
@@ -202,6 +208,20 @@ fun MainApp(
                     else HistorySheet(tag.history, onLoad = load)
                 }
             }
+        }
+    }
+
+    // 업데이트를 다 받았을 때 (쓰기 중에는 가리지 않고, 끝나면 표시)
+    if (PlayUpdater.askRestart && tag.status != TagStatus.WRITING && !tag.isContinuous) {
+        val context = LocalContext.current
+        AppDialog(onDismiss = { PlayUpdater.later() }) {
+            DialogTitle(t("upd_ready"))
+            Spacer(Modifier.height(10.dp))
+            Text(t("upd_ready_d"), fontSize = 15.sp, lineHeight = 22.sp, color = c.ink2)
+            DialogButtons(
+                Triple(t("upd_later"), c.oneBlue) { PlayUpdater.later() },
+                Triple(t("upd_restart"), c.oneBlue) { PlayUpdater.restart(context) },
+            )
         }
     }
 

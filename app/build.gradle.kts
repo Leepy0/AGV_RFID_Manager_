@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val appVersionName = "2.7.6"
+val appVersionName = "2.7.7"
 
 // versionCode = git 커밋 수 (PC·CI 빌드 모두 같은 값, 커밋마다 자동 증가 → Play 업로드마다 커져야 함)
 // CI는 checkout fetch-depth: 0 필요. git이 없으면 1
@@ -104,6 +104,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     // DataStore (설정·기록 영구 저장)
     implementation("androidx.datastore:datastore-preferences:1.0.0")
+    // Google Play 인앱 업데이트
+    implementation("com.google.android.play:app-update:2.1.0")
+    // app-update가 끌어오는 fragment 1.0.0은 registerForActivityResult lint 오류로 release 빌드 실패 (1.3.0 이상 필요)
+    constraints { implementation("androidx.fragment:fragment:1.8.9") }
     // Glass 배경 blur (Haze 1.x)
     implementation("dev.chrisbanes.haze:haze:1.6.10")  // 1.7부터 compileSdk 37 필요
 }

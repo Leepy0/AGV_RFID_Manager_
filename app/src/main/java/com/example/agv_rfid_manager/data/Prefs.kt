@@ -2,6 +2,7 @@ package com.example.agv_rfid_manager.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 
@@ -24,6 +25,7 @@ object Keys {
     val PART2 = stringPreferencesKey("part2")
     val PART3 = stringPreferencesKey("part3")
     val HISTORY = stringPreferencesKey("history_data")
+    val UPD_SKIP = intPreferencesKey("update_skipped_code") // 업데이트를 거절한 versionCode
 
     // 프리셋은 agv_settings 저장소에 보관 (기존과 동일)
     fun preset(i: Int) = stringPreferencesKey("preset_$i")
