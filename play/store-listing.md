@@ -111,9 +111,9 @@ Requires an Android phone with NFC. Designed for ISO 15693 (NFC-V) AGV floor tag
 ## 앱 콘텐츠 설문 답변
 
 **데이터 보안**
-- 앱이 필수 사용자 데이터 유형을 수집하거나 공유하나요? → **아니요**
-- (아니요를 고르면 암호화·삭제 요청 질문은 건너뜀)
-- v2.7.7부터 Play 인앱 업데이트 라이브러리 사용: 업데이트 확인 때 Google Play가 기기 메타데이터·앱 버전을 처리함 (https://developer.android.com/guide/playcore/in-app-updates 의 Data safety). 답변을 유지할지 출시 전에 확인
+- (v2.7.7부터) 앱이 필수 사용자 데이터 유형을 수집하거나 공유하나요? → **예**, 전송 중 암호화 → 예, 계정 생성·외부 계정 로그인 → 없음
+- 데이터 유형: 앱 정보 및 성능 > **기타 앱 성능 데이터** → 수집됨(공유 안 함), 임시 처리 아님, 필수, 목적은 앱 기능
+- 이유: Play 인앱 업데이트 라이브러리가 업데이트 확인 때 기기 메타데이터·앱 버전을 Google Play로 보냄 (https://developer.android.com/guide/playcore/in-app-updates 의 Data safety)
 
 **광고**: 광고 없음
 
