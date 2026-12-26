@@ -158,7 +158,7 @@ fun SettingsContent(settings: SettingsState, autoLow: Boolean, bottomPadding: Dp
     when (dialog) {
         SettingDialog.THEME -> ChoiceDialog(
             title = t("s_theme"),
-            options = listOf(t("th_light") to null, t("th_dark") to t("th_default"), t("th_system") to t("th_system_d")),
+            options = listOf(t("th_light") to null, t("th_dark") to null, t("th_system") to t("th_system_d")),
             selected = when (settings.themeMode) { ThemeMode.LIGHT -> 0; ThemeMode.SYSTEM -> 2; else -> 1 },
             onSelect = { i -> putString(Keys.THEME_MODE, listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[i]) },
             onDismiss = { dialog = null },

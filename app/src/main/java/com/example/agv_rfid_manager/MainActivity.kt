@@ -151,10 +151,10 @@ class MainActivity : ComponentActivity(), TagActions {
                     settings.cmdTypes = p[Keys.CMD_TYPES] ?: "TIOBD"
                     settings.showHistory = p[Keys.SHOW_HISTORY] ?: true
                     settings.volumeKey = p[Keys.VOLUME_KEY] ?: true
-                    // 테마: 새 값 우선, 없으면 v1.x 다크 모드 값을 옮기고, 둘 다 없으면 다크
+                    // 테마: 새 값 우선, 없으면 v1.x 다크 모드 값을 옮기고, 둘 다 없으면 시스템 설정
                     settings.themeMode = p[Keys.THEME_MODE]
                         ?: p[Keys.DARK_MODE]?.let { if (it) ThemeMode.DARK else ThemeMode.LIGHT }
-                        ?: ThemeMode.DARK
+                        ?: ThemeMode.SYSTEM
                     settings.perfMode = p[Keys.PERF_MODE] ?: PerfSetting.AUTO
                 }
             } catch (e: CancellationException) {

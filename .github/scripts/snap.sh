@@ -118,6 +118,8 @@ adb shell input keyevent KEYCODE_HOME; sleep 1.5
 adb shell input swipe 540 2100 540 500 400; sleep 2
 shot 36_app_drawer 0.5
 adb shell input keyevent KEYCODE_HOME; sleep 1
+# 기본 테마가 시스템 설정이라, 매뉴얼 그림(다크)을 유지하려면 에뮬레이터를 다크로
+adb shell cmd uimode night yes
 adb shell am start -n $PKG/.MainActivity
 wait_contains "태그" 60
 shot 01_start 0.5

@@ -38,7 +38,7 @@ class SettingsState {
     var cmdTypes by mutableStateOf("TIOBD")
     var showHistory by mutableStateOf(true)
     var volumeKey by mutableStateOf(true)
-    var themeMode by mutableStateOf(ThemeMode.DARK)
+    var themeMode by mutableStateOf(ThemeMode.SYSTEM)
     var perfMode by mutableStateOf(PerfSetting.AUTO)
 }
 

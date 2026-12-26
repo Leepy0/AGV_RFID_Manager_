@@ -74,11 +74,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -87,6 +90,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.intl.LocaleList
@@ -127,8 +132,10 @@ import com.example.agv_rfid_manager.ui.theme.glass
 import com.example.agv_rfid_manager.ui.theme.mono
 import com.example.agv_rfid_manager.ui.theme.t
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 enum class SheetType { CODES, HISTORY }
@@ -392,6 +399,21 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
     LaunchedEffect(swapSeq) { if (swapSeq > 0) { swapShown = true; delay(700); swapShown = false } }
     val latestPart1 by rememberUpdatedState(state.part1)
     val latestPart3 by rememberUpdatedState(state.part3)
+    // 커맨드 타입을 고르면 번호 칸으로 포커스 이동.
+    // 메뉴는 별도 창이라 닫힐 때 포커스가 첫 칸으로 돌아가므로, 화면이 포커스를 되찾은 뒤에 옮긴다.
+    val part3Focus = remember { FocusRequester() }
+    val windowInfo = LocalWindowInfo.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var typePickSeq by remember { mutableIntStateOf(0) }
+    LaunchedEffect(typePickSeq) {
+        if (typePickSeq > 0) {
+            withTimeoutOrNull(1000) { snapshotFlow { windowInfo.isWindowFocused }.first { it } }
+            part3Focus.requestFocus()
+            keyboard?.show()
+            // 이미 번호 칸에 있었으면 onFocusChanged가 오지 않으므로 여기서도 전체 선택
+            actions.setPart3(latestPart3.copy(selection = TextRange(0, latestPart3.text.length)))
+        }
+    }
     val boxShape = RoundedCornerShape(16.dp)
     val boxMod = Modifier.clip(boxShape).background(c.solid).border(1.dp, c.line, boxShape)
 
@@ -477,7 +499,7 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
                     cmdTypes.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option, style = mono(24.sp), color = if (option == state.part2) c.blue else c.ink) },
-                            onClick = { actions.setPart2(option); menuOpen = false },
+                            onClick = { actions.setPart2(option); menuOpen = false; typePickSeq++ },
                         )
                     }
                 }
@@ -497,6 +519,7 @@ fun InputCard(state: TagState, actions: TagActions, cmdTypes: List<String>, onOp
                     .weight(1f)
                     .fillMaxHeight()
                     .then(boxMod)
+                    .focusRequester(part3Focus)
                     .onFocusChanged { fs ->
                         // 포커스 시 전체 선택 (바로 덮어쓰기)
                         if (fs.isFocused) scope.launch {
